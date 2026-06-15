@@ -1,0 +1,7 @@
+[gd_scene format=3 uid="uid://bpa4dg0pm2die"]
+
+[ext_resource type="Script" path="res://scripts/story_intro.gd" id="1_story"]
+
+[node name="StoryIntro" type="CanvasLayer"]
+layer = 100
+script = ExtResource("1_story")

@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://ba5f2y7cq367p"]
+
+[ext_resource type="Script" uid="uid://bwmk851l34et3" path="res://scripts/win_screen.gd" id="1_win"]
+
+[node name="WinScreen" type="CanvasLayer" unique_id=2077845763]
+script = ExtResource("1_win")

@@ -1,0 +1,7 @@
+[gd_scene format=3 uid="uid://mainmenu0001"]
+
+[ext_resource type="Script" path="res://scripts/main_menu.gd" id="1_menu"]
+
+[node name="MainMenu" type="CanvasLayer"]
+layer = 100
+script = ExtResource("1_menu")

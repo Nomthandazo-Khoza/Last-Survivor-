@@ -1,0 +1,8 @@
+[gd_scene format=3 uid="uid://ch52x16xvk5hg"]
+
+[ext_resource type="Script" path="res://scripts/zombie.gd" id="1_zombie"]
+
+[node name="Zombie" type="CharacterBody3D" groups=["zombie"]]
+collision_layer = 4
+collision_mask = 1
+script = ExtResource("1_zombie")

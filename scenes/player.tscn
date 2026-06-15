@@ -1,0 +1,64 @@
+[gd_scene format=3 uid="uid://ci63taciwpjgt"]
+
+[ext_resource type="Script" uid="uid://dylhatevsr4g3" path="res://scripts/player.gd" id="1_3vyb7"]
+[ext_resource type="Script" path="res://scripts/weapon_pipe.gd" id="2_pipe"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
+radius = 0.4
+height = 1.8
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_body"]
+radius = 0.4
+height = 1.8
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_pipe"]
+top_radius = 0.045
+bottom_radius = 0.045
+height = 1.1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_pipe"]
+albedo_color = Color(0.22, 0.22, 0.24, 1)
+metallic = 0.7
+roughness = 0.35
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_hit"]
+radius = 0.85
+
+[node name="Player" type="CharacterBody3D" groups=["player"]]
+collision_layer = 2
+collision_mask = 1
+script = ExtResource("1_3vyb7")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+shape = SubResource("CapsuleShape3D_body")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+mesh = SubResource("CapsuleMesh_body")
+
+[node name="PlayerModel" type="Node3D" parent="."]
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="PlayerModel"]
+
+[node name="CameraRoot" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
+
+[node name="SpringArm" type="SpringArm3D" parent="CameraRoot"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0)
+spring_length = 5.5
+margin = 0.3
+collision_mask = 1
+
+[node name="PlayerCamera" type="Camera3D" parent="CameraRoot/SpringArm"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.35, 0.15, 0)
+current = true
+
+[node name="WeaponHolder" type="Node3D" parent="."]
+script = ExtResource("2_pipe")
+
+[node name="InteractRay" type="RayCast3D" parent="."]
+target_position = Vector3(0, 0, -3)
+enabled = true
+collision_mask = 1
+hit_from_inside = true

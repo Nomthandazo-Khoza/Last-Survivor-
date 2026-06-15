@@ -1,0 +1,7 @@
+[gd_scene format=3 uid="uid://c8kdeathscreen1"]
+
+[ext_resource type="Script" uid="uid://c2qnhmkhsaw6e" path="res://scripts/death_screen.gd" id="1_death"]
+
+[node name="DeathScreen" type="CanvasLayer"]
+layer = 100
+script = ExtResource("1_death")

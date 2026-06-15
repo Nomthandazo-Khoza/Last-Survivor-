@@ -1,0 +1,319 @@
+# Backup of res://scripts/city_street_builder.gd
+# Created before visual/environment edits.
+# To restore: copy this file over city_street_builder.gd (or rename to city_street_builder.gd).
+
+extends Node3D
+
+const ROAD_WIDTH := 12.0
+const ROAD_LENGTH := 60.0
+
+func _ready() -> void:
+	GameManager.reset_game_state()
+	_setup_atmosphere()
+	_build_road()
+	_build_buildings()
+	_build_props()
+	_spawn_zombies()
+	_build_exit()
+	_position_player()
+	call_deferred("_update_hud")
+
+func _make_material(color: Color, emission: Color = Color.BLACK, emission_energy: float = 0.0) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	if emission != Color.BLACK:
+		mat.emission_enabled = true
+		mat.emission = emission
+		mat.emission_energy_multiplier = emission_energy
+	return mat
+
+func _make_static_box(box_name: String, pos: Vector3, size: Vector3, mat: StandardMaterial3D) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.name = box_name
+	body.position = pos
+
+	var mesh_instance := MeshInstance3D.new()
+	var box_mesh := BoxMesh.new()
+	box_mesh.size = size
+	mesh_instance.mesh = box_mesh
+	mesh_instance.material_override = mat
+	body.add_child(mesh_instance)
+
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	collision.shape = shape
+	body.add_child(collision)
+
+	add_child(body)
+	return body
+
+func _setup_atmosphere() -> void:
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color("#050508")
+	env.ambient_light_color = Color(0.15, 0.15, 0.18)
+	env.ambient_light_energy = 0.08
+	env.fog_enabled = true
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_depth_begin = 8.0
+	env.fog_depth_end = 40.0
+	env.fog_light_color = Color("#1a1008")
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 1.0
+
+	var world_env := WorldEnvironment.new()
+	world_env.environment = env
+	add_child(world_env)
+
+	var moon := DirectionalLight3D.new()
+	moon.name = "MoonLight"
+	moon.rotation_degrees = Vector3(-50, -35, 0)
+	moon.light_color = Color("#8899cc")
+	moon.light_energy = 0.15
+	moon.shadow_enabled = true
+	add_child(moon)
+
+func _build_road() -> void:
+	var asphalt := _make_material(Color(0.12, 0.12, 0.13))
+	var crack := _make_material(Color(0.08, 0.08, 0.09))
+	var line := _make_material(Color(0.85, 0.85, 0.82))
+
+	_make_static_box(
+		"Road",
+		Vector3(0, -0.05, 0),
+		Vector3(ROAD_WIDTH, 0.1, ROAD_LENGTH),
+		asphalt
+	)
+
+	# Cracked asphalt panels — slightly offset darker patches.
+	var crack_offsets: Array[Vector3] = [
+		Vector3(-3.2, 0.01, -18), Vector3(2.5, 0.012, -8), Vector3(-1.8, 0.011, 4),
+		Vector3(3.0, 0.01, 14), Vector3(-4.0, 0.013, 22), Vector3(1.2, 0.011, -24),
+	]
+	for i in crack_offsets.size():
+		var offset := crack_offsets[i]
+		_make_static_box(
+			"RoadCrack_%d" % i,
+			offset + Vector3(0, 0.02, 0),
+			Vector3(2.4 + (i % 3) * 0.4, 0.02, 1.8 + (i % 2) * 0.6),
+			crack
+		)
+
+	# White dashed centre line.
+	var dash_z := -28.0
+	while dash_z <= 28.0:
+		_make_static_box(
+			"CentreLine_%d" % int(dash_z),
+			Vector3(0, 0.03, dash_z),
+			Vector3(0.25, 0.02, 2.0),
+			line
+		)
+		dash_z += 4.0
+
+func _build_buildings() -> void:
+	var facade := _make_material(Color(0.18, 0.16, 0.14))
+	var window_dark := _make_material(Color(0.02, 0.02, 0.03))
+	var window_glow := _make_material(Color(0.9, 0.45, 0.08), Color(1.0, 0.35, 0.05), 0.6)
+	var rubble_mat := _make_material(Color(0.1, 0.09, 0.08))
+
+	var left_specs: Array[Vector3] = [
+		Vector3(9, 8, -22), Vector3(11, 7, -8), Vector3(8, 10, 6), Vector3(12, 6, 20),
+	]
+	var right_specs: Array[Vector3] = [
+		Vector3(10, 9, -18), Vector3(8, 7, -2), Vector3(12, 8, 10), Vector3(9, 6, 24),
+	]
+
+	for i in left_specs.size():
+		var spec := left_specs[i]
+		_build_building(-1, spec.x, spec.y, spec.z, facade, window_dark, window_glow, rubble_mat, i)
+
+	for i in right_specs.size():
+		var spec := right_specs[i]
+		_build_building(1, spec.x, spec.y, spec.z, facade, window_dark, window_glow, rubble_mat, i)
+
+func _build_building(
+	side: int,
+	depth: float,
+	height: float,
+	z_center: float,
+	facade_mat: StandardMaterial3D,
+	window_dark: StandardMaterial3D,
+	window_glow: StandardMaterial3D,
+	rubble_mat: StandardMaterial3D,
+	index: int
+) -> void:
+	var width_along_z := depth + 2.0
+	var x_center := side * (ROAD_WIDTH * 0.5 + depth * 0.5 + 0.5)
+	_make_static_box(
+		"Building_%s_%d" % ["L" if side < 0 else "R", index],
+		Vector3(x_center, height * 0.5, z_center),
+		Vector3(depth, height, width_along_z),
+		facade_mat
+	)
+
+	var facade_x := side * (ROAD_WIDTH * 0.5 + 0.08)
+	var window_rows := 2 + (index % 2)
+	var window_cols := 2 + (index % 3)
+	for row in window_rows:
+		for col in window_cols:
+			var lit := (row + col + index) % 3 == 0
+			var win_mat := window_glow if lit else window_dark
+			var win_z := z_center + (col - window_cols * 0.5) * 2.2
+			var win_y := 1.5 + row * 2.4
+			_make_static_box(
+				"Window_%d_%d_%d" % [side, index, row * 10 + col],
+				Vector3(facade_x, win_y, win_z),
+				Vector3(0.12, 1.2, 1.0),
+				win_mat
+			)
+
+	# Rubble piles at building base.
+	var rubble_base := Vector3(x_center + side * 0.6, 0.25, z_center + width_along_z * 0.35)
+	for r in 3:
+		_make_static_box(
+			"Rubble_%d_%d" % [index, r],
+			rubble_base + Vector3(r * 0.4 * side, 0, r * 0.5 - 0.5),
+			Vector3(0.6 + r * 0.2, 0.5 + r * 0.15, 0.7),
+			rubble_mat
+		)
+
+func _build_props() -> void:
+	var car_mat := _make_material(Color(0.08, 0.08, 0.09))
+	var debris_mat := _make_material(Color(0.11, 0.1, 0.09))
+	var barrel_mat := _make_material(Color(0.06, 0.06, 0.06))
+
+	var car_specs: Array[Dictionary] = [
+		{"pos": Vector3(-2.5, 0.45, -15), "size": Vector3(2.2, 0.9, 4.0), "rot": 18.0},
+		{"pos": Vector3(3.0, 0.5, -6), "size": Vector3(2.0, 1.0, 3.8), "rot": -24.0},
+		{"pos": Vector3(-3.5, 0.4, 2), "size": Vector3(2.4, 0.8, 4.2), "rot": 32.0},
+		{"pos": Vector3(1.5, 0.55, 10), "size": Vector3(2.1, 1.1, 3.6), "rot": -12.0},
+		{"pos": Vector3(-1.0, 0.48, 18), "size": Vector3(2.3, 0.95, 4.1), "rot": 45.0},
+		{"pos": Vector3(4.0, 0.42, -22), "size": Vector3(1.9, 0.85, 3.5), "rot": -38.0},
+	]
+
+	for i in car_specs.size():
+		var spec: Dictionary = car_specs[i]
+		var car := _make_static_box("Car_%d" % i, spec["pos"], spec["size"], car_mat)
+		car.rotation_degrees.y = spec["rot"]
+
+	# Debris between cars.
+	var debris_spots: Array[Vector3] = [
+		Vector3(0.5, 0.15, -10), Vector3(-1.0, 0.12, 6),
+		Vector3(2.0, 0.14, 14), Vector3(-2.0, 0.13, -20),
+	]
+	for i in debris_spots.size():
+		var base := debris_spots[i]
+		for j in 3:
+			_make_static_box(
+				"Debris_%d_%d" % [i, j],
+				base + Vector3(j * 0.35 - 0.35, j * 0.08, j * 0.25),
+				Vector3(0.5, 0.25 + j * 0.1, 0.45),
+				debris_mat
+			)
+
+	# Burning barrels.
+	var barrel_spots: Array[Vector3] = [
+		Vector3(-5.5, 0, -12), Vector3(5.5, 0, -4),
+		Vector3(-5.5, 0, 8), Vector3(5.5, 0, 20),
+	]
+	for i in barrel_spots.size():
+		_build_burning_barrel("Barrel_%d" % i, barrel_spots[i], barrel_mat)
+
+func _build_burning_barrel(barrel_name: String, pos: Vector3, barrel_mat: StandardMaterial3D) -> void:
+	var body := StaticBody3D.new()
+	body.name = barrel_name
+	body.position = pos
+	add_child(body)
+
+	var mesh_instance := MeshInstance3D.new()
+	var cylinder := CylinderMesh.new()
+	cylinder.top_radius = 0.45
+	cylinder.bottom_radius = 0.5
+	cylinder.height = 1.0
+	mesh_instance.mesh = cylinder
+	mesh_instance.position.y = 0.5
+	mesh_instance.material_override = barrel_mat
+	body.add_child(mesh_instance)
+
+	var collision := CollisionShape3D.new()
+	var shape := CylinderShape3D.new()
+	shape.radius = 0.5
+	shape.height = 1.0
+	collision.position.y = 0.5
+	collision.shape = shape
+	body.add_child(collision)
+
+	var fire_light := OmniLight3D.new()
+	fire_light.position = Vector3(0, 1.6, 0)
+	fire_light.light_color = Color(1.0, 0.35, 0.08)
+	fire_light.light_energy = 3.0
+	fire_light.omni_range = 6.0
+	body.add_child(fire_light)
+
+func _spawn_zombies() -> void:
+	var zombie_scene := load("res://scenes/zombie.tscn") as PackedScene
+	if zombie_scene == null:
+		push_error("city_street_builder: zombie.tscn not found")
+		return
+
+	# Spread along the street between player start and airport exit.
+	var spawn_positions: Array[Vector3] = [
+		Vector3(2.5, 0.5, -10),
+		Vector3(-3.0, 0.5, 2),
+		Vector3(1.0, 0.5, 12),
+		Vector3(-2.0, 0.5, 20),
+	]
+
+	for i in spawn_positions.size():
+		var zombie := zombie_scene.instantiate()
+		zombie.name = "Zombie_%d" % (i + 1)
+		zombie.position = spawn_positions[i]
+		add_child(zombie)
+		if zombie.has_method("configure_street_patrol"):
+			zombie.call_deferred("configure_street_patrol")
+		print("Spawned ", zombie.name, " at ", zombie.global_position)
+
+func _build_exit() -> void:
+	var area := Area3D.new()
+	area.name = "ExitTrigger"
+	area.position = Vector3(0, 1, 25)
+	area.collision_layer = 0
+	area.collision_mask = 2
+	area.body_entered.connect(_on_exit_entered)
+	add_child(area)
+
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(8, 4, 2)
+	collision.shape = shape
+	area.add_child(collision)
+
+	var label := Label3D.new()
+	label.text = "AIRPORT — 200m"
+	label.position = Vector3(0, 3, 0)
+	label.modulate = Color(1, 0.15, 0.1)
+	label.font_size = 48
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.outline_size = 8
+	label.outline_modulate = Color(0, 0, 0)
+	area.add_child(label)
+
+func _on_exit_entered(body: Node3D) -> void:
+	if not body.is_in_group("player"):
+		return
+	if not GameManager.game_active:
+		return
+	GameManager.win_game()
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	get_tree().change_scene_to_file("res://scenes/WinScreen.tscn")
+
+func _position_player() -> void:
+	var player := get_tree().get_first_node_in_group("player")
+	if player:
+		player.global_position = Vector3(0, 0.5, -25)
+
+func _update_hud() -> void:
+	var hud := get_node_or_null("../HUD")
+	if hud and hud.has_method("set_objective"):
+		hud.set_objective("OBJECTIVE: Reach the airport — avoid the zombies")

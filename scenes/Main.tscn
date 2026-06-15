@@ -1,0 +1,45 @@
+[gd_scene format=3 uid="uid://ccuoar7s0wy1h"]
+
+[ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
+[ext_resource type="PackedScene" uid="uid://ci63taciwpjgt" path="res://scenes/player.tscn" id="1_elqb8"]
+[ext_resource type="Script" path="res://scripts/city_street_builder.gd" id="2_city"]
+[ext_resource type="PackedScene" uid="uid://dtqa5f43h51lv" path="res://scenes/HUD.tscn" id="2_hud"]
+[ext_resource type="PackedScene" path="res://scenes/car.tscn" id="3_car"]
+[ext_resource type="PackedScene" path="res://scenes/car_keys.tscn" id="4_car_keys"]
+[ext_resource type="PackedScene" path="res://scenes/survivor_npc.tscn" id="5_survivor"]
+[ext_resource type="PackedScene" path="res://scenes/medkit.tscn" id="7_medkit"]
+
+[node name="Main" type="Node3D" unique_id=467362848]
+script = ExtResource("1_main")
+
+[node name="CityStreet" type="Node3D" parent="."]
+script = ExtResource("2_city")
+
+[node name="Player" parent="." unique_id=110218330 instance=ExtResource("1_elqb8")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, -25)
+
+[node name="HUD" parent="." instance=ExtResource("2_hud")]
+
+[node name="Car" parent="." groups=["car"] instance=ExtResource("3_car")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 10)
+
+[node name="CarKeys" parent="." instance=ExtResource("4_car_keys")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 0.8, 6)
+
+[node name="SurvivorNPC_1" parent="." instance=ExtResource("5_survivor")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0.5, -5)
+
+[node name="SurvivorNPC_2" parent="." instance=ExtResource("5_survivor")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0.5, 5)
+
+[node name="SurvivorNPC_3" parent="." instance=ExtResource("5_survivor")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15.5, 0.5, -15)
+
+[node name="Medkit_1" parent="." instance=ExtResource("7_medkit")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 0.8, -8)
+
+[node name="Medkit_2" parent="." instance=ExtResource("7_medkit")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 0.8, 3)
+
+[node name="Medkit_3" parent="." instance=ExtResource("7_medkit")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0.8, 14)
